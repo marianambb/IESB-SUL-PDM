@@ -12,4 +12,5 @@ export const colors = {
   secondaryText: "#B1B1B1",
   positiveText: "#37BF81",
   negativesText: "#DA5567"
-}
+};
+

@@ -1,0 +1,14 @@
+{
+  "name": "gestao-financeira-api",
+  "version": "1.0.0",
+  "description": "API para categorias e transações do app Gestão Financeira.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node src/server.js"
+  },
+  "dependencies": {
+    "zod": "^4.1.13"
+  },
+  "private": true
+}

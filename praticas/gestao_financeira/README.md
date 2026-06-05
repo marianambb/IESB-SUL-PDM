@@ -1,50 +1,387 @@
-# Welcome to your Expo app 👋
+# Gestao Financeira
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplicacao de gestao financeira com frontend em Expo/React Native e backend local para testes no Postman.
 
-## Get started
+## Estrutura do Projeto
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```txt
+app/                 Telas do frontend com Expo Router
+components/          Componentes reutilizaveis do app
+constants/           Cores e configuracao das categorias fixas
+contexts/            Contextos globais de autenticacao e dados financeiros
+database/            Persistencia local do frontend
+assets/images/       Logo e icones do app
+backend/             API local para testes no Postman
+styles/              Estilos globais do frontend
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Principais Alteracoes Implementadas
 
-## Learn more
+- Tela de login antes do acesso ao app.
+- Validacao de login com usuario e senha.
+- Logo na tela de login usando `assets/images/icon.png`.
+- Sessao persistida localmente.
+- Botao de logout no cabecalho das abas.
+- Mensagem de boas-vindas na tela principal com o nome do usuario autenticado.
+- Cadastro de receitas e despesas.
+- Listagem de transacoes.
+- Edicao e exclusao de transacoes por toque longo, usando modal.
+- Categorias fixas: Renda, Alimentacao, Casa, Educacao e Viagens.
+- Cadastro de categorias customizadas no seletor de categoria.
+- Resumo financeiro por categoria.
+- Calculo de saldo: receitas menos despesas.
+- Grafico de pizza no resumo usando `react-native-svg`.
+- Persistencia local do frontend:
+  - SQLite no app nativo.
+  - Fallback persistente para Web.
+- Backend local dentro da pasta `backend/`.
+- Collection e Environment do Postman para testar a API.
+- Validacao da API com `zod`.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Credenciais do App
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Use estas credenciais para acessar a aplicacao:
 
-## Join the community
+```txt
+Usuario: mariana
+Senha: 123456
+```
 
-Join our community of developers creating universal apps.
+## Como Rodar em Outro Computador
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+### 1. Instalar requisitos
+
+Instale:
+
+- Node.js
+- npm
+- Expo Go no celular, se for testar pelo dispositivo fisico
+- Postman, se for testar a API
+
+### 2. Instalar dependencias
+
+Na pasta do projeto:
+
+```bash
+npm install
+```
+
+### 3. Rodar o frontend
+
+```bash
+npm start
+```
+
+Ou, se quiser limpar cache:
+
+```bash
+npx expo start -c
+```
+
+Depois escolha uma opcao no terminal:
+
+```txt
+w  abrir no navegador
+a  abrir no Android/emulador
+```
+
+Tambem e possivel escanear o QR Code pelo Expo Go.
+
+### 4. Entrar no app
+
+Na tela de login:
+
+```txt
+Usuario: mariana
+Senha: 123456
+```
+
+## Scripts Disponiveis
+
+```bash
+npm start       # inicia o Expo
+npm run web     # inicia o Expo no navegador
+npm run android # inicia no Android
+npm run ios     # inicia no iOS
+npm run api     # inicia o backend local
+npm run lint    # executa o lint
+```
+
+## Persistencia do Frontend
+
+As transacoes e categorias customizadas sao salvas localmente.
+
+No app nativo, a persistencia usa SQLite:
+
+```txt
+database/transactionsDatabase.native.js
+```
+
+No Web, existe um fallback persistente compatível com navegador:
+
+```txt
+database/transactionsDatabase.js
+```
+
+O estado global fica em:
+
+```txt
+contexts/GlobalState.jsx
+```
+
+Esse contexto carrega os dados salvos, expoe as funcoes de adicionar, editar e excluir transacoes, e tambem controla login/logout.
+
+## Funcionalidades do Frontend
+
+### Login
+
+Arquivo:
+
+```txt
+app/login.jsx
+```
+
+Fluxo:
+
+1. Usuario informa login e senha.
+2. O app valida `mariana` e `123456`.
+3. Se estiver correto, a sessao e salva.
+4. O usuario e direcionado para as abas principais.
+
+### Transacoes
+
+Arquivo:
+
+```txt
+app/(tabs)/index.jsx
+```
+
+Funcionalidades:
+
+- Lista receitas e despesas.
+- Mostra mensagem de boas-vindas.
+- Toque longo em uma transacao abre modal de edicao.
+- Modal permite salvar alteracoes ou excluir a transacao.
+
+### Adicionar Transacao
+
+Arquivo:
+
+```txt
+app/(tabs)/add-transactions.jsx
+```
+
+Campos:
+
+- Descricao
+- Valor
+- Data
+- Categoria
+- Nova categoria customizada
+
+### Resumo
+
+Arquivo:
+
+```txt
+app/(tabs)/summary.jsx
+```
+
+Mostra:
+
+- Total por categoria.
+- Saldo.
+- Grafico de pizza com as despesas.
+- Categorias customizadas incluidas no resumo e no grafico.
+
+## Backend Local
+
+O backend fica dentro de:
+
+```txt
+backend/
+```
+
+Para rodar:
+
+```bash
+npm run api
+```
+
+Base URL:
+
+```txt
+http://localhost:3000
+```
+
+O arquivo de dados da API e criado automaticamente quando o backend roda:
+
+```txt
+backend/data.json
+```
+
+Esse arquivo guarda categorias e transacoes criadas pelos endpoints.
+
+## Endpoints da API
+
+### Health-check
+
+```http
+GET /
+```
+
+Resposta esperada:
+
+```json
+{
+  "ok": true,
+  "name": "gestao-financeira-api"
+}
+```
+
+### Categorias
+
+```http
+GET /categories
+POST /categories
+PUT /categories/:id
+DELETE /categories/:id
+```
+
+O seed cria 5 categorias padrao:
+
+```txt
+income
+food
+house
+education
+travel
+```
+
+Categorias padrao nao podem ser excluidas. Ao tentar excluir `income`, a API retorna `400` com:
+
+```json
+{
+  "error": "Categorias padrão não podem ser excluídas"
+}
+```
+
+Exemplo de criacao de categoria:
+
+```json
+{
+  "name": "health",
+  "displayName": "Saúde",
+  "icon": "favorite",
+  "background": "#FFB6B6",
+  "isIncome": false
+}
+```
+
+### Transacoes
+
+```http
+GET /transactions
+POST /transactions
+DELETE /transactions/:id
+```
+
+Exemplo de criacao de transacao:
+
+```json
+{
+  "description": "Salário de outubro",
+  "value": 3500.50,
+  "date": "2026-04-29",
+  "categoryId": "cat-income"
+}
+```
+
+A resposta vem com a categoria aninhada:
+
+```json
+{
+  "id": "...",
+  "description": "Salário de outubro",
+  "value": 3500.5,
+  "date": "2026-04-29T00:00:00.000Z",
+  "categoryId": "cat-income",
+  "category": {
+    "id": "cat-income",
+    "name": "income",
+    "displayName": "Renda"
+  }
+}
+```
+
+### Validacao
+
+A API usa `zod`.
+
+Exemplo de body invalido:
+
+```json
+{
+  "description": ""
+}
+```
+
+Resposta esperada:
+
+```json
+{
+  "error": "Dados inválidos",
+  "details": [
+    {
+      "field": "description",
+      "message": "..."
+    }
+  ]
+}
+```
+
+## Postman
+
+Arquivos:
+
+```txt
+backend/postman/Gestao Financeira API.postman_collection.json
+backend/postman/Gestao Financeira API.postman_environment.json
+```
+
+No Postman:
+
+1. Importe a Collection.
+2. Importe o Environment.
+3. Selecione o Environment `Gestão Financeira API`.
+4. Confira a variavel:
+
+```txt
+baseUrl = http://localhost:3000
+```
+
+Fluxo recomendado de testes:
+
+1. `GET /`
+2. `GET /categories`
+3. Copiar o id da categoria `income`, ou usar `cat-income`.
+4. `POST /categories`
+5. `PUT /categories/:id`
+6. `DELETE /categories/:id`
+7. `DELETE /categories/cat-income` para validar erro de categoria padrao.
+8. `POST /transactions`
+9. `GET /transactions`
+10. `DELETE /transactions/:id`
+11. `POST /transactions` com body invalido para validar erro do Zod.
+
+## Observacoes Importantes
+
+- O frontend e o backend sao separados por pasta, mas ficam no mesmo projeto.
+- O app Expo nao depende da API do Postman para funcionar; ele usa persistencia local.
+- A API em `backend/` existe para os testes externos via Postman.
+- Para testar app e API ao mesmo tempo, deixe dois terminais abertos:
+
+```bash
+npm start
+npm run api
+```
