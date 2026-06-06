@@ -1,20 +1,30 @@
 # Gestão Financeira API
 
-API local para testar no Postman.
+API HTTP usada pelo app Expo. Os dados são persistidos em PostgreSQL local via Docker e Prisma.
+
+## Variáveis
+
+Copie `backend/.env.example` para `backend/.env` se precisar recriar o ambiente.
+
+```txt
+PORT=3000
+DATABASE_URL="postgresql://gestao:gestao@localhost:5432/gestao_financeira?schema=public"
+EXPO_PUBLIC_API_BASE_URL=http://localhost:3000
+```
 
 ## Como rodar
 
-Na raiz do projeto `gestao_financeira`:
+Na raiz do projeto:
 
 ```bash
+npm install
+npm run docker:db
+npm run db:generate
+npm run db:push
 npm run api
 ```
 
-Base URL:
-
-```txt
-http://localhost:3000
-```
+O `db:push` cria as tabelas do Prisma no Postgres. O seed das 5 categorias padrão é feito automaticamente quando a API é acessada.
 
 ## Endpoints
 
@@ -28,51 +38,23 @@ DELETE /categories/:id
 
 GET    /transactions
 POST   /transactions
+PUT    /transactions/:id
 DELETE /transactions/:id
 ```
 
-## Health-check
+## Postman
 
-```http
-GET /
-```
-
-Resposta:
-
-```json
-{
-  "ok": true,
-  "name": "gestao-financeira-api"
-}
-```
-
-## Criar categoria
-
-```json
-{
-  "name": "health",
-  "displayName": "Saúde",
-  "icon": "favorite",
-  "background": "#FFB6B6",
-  "isIncome": false
-}
-```
-
-## Criar transação
-
-Use o `id` da categoria `income` retornado em `GET /categories`.
-
-```json
-{
-  "description": "Salário de outubro",
-  "value": 3500.50,
-  "date": "2026-04-29",
-  "categoryId": "cat-income"
-}
-```
-
-## Collection Postman
+Arquivos:
 
 ```txt
-backend/postman/Gestao Financeira API.postman_collection.json
+backend/postman/collection.json
+backend/postman/Gestao Financeira API.postman_environment.json
 ```
+
+Base URL:
+
+```txt
+http://localhost:3000
+```
+
+Não há token de acesso nesta versão. A validação de login do app ainda é local no frontend.

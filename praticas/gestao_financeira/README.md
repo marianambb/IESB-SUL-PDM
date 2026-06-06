@@ -1,6 +1,6 @@
 # Gestao Financeira
 
-Aplicacao de gestao financeira com frontend em Expo/React Native e backend local para testes no Postman.
+Aplicacao de gestao financeira com frontend em Expo/React Native e backend HTTP com PostgreSQL local via Docker e Prisma.
 
 ## Estrutura do Projeto
 
@@ -9,9 +9,9 @@ app/                 Telas do frontend com Expo Router
 components/          Componentes reutilizaveis do app
 constants/           Cores e configuracao das categorias fixas
 contexts/            Contextos globais de autenticacao e dados financeiros
-database/            Persistencia local do frontend
+database/            Persistencia local antiga, mantida como legado
 assets/images/       Logo e icones do app
-backend/             API local para testes no Postman
+backend/             API HTTP integrada ao app e ao Postman
 styles/              Estilos globais do frontend
 ```
 
@@ -31,10 +31,9 @@ styles/              Estilos globais do frontend
 - Resumo financeiro por categoria.
 - Calculo de saldo: receitas menos despesas.
 - Grafico de pizza no resumo usando `react-native-svg`.
-- Persistencia local do frontend:
-  - SQLite no app nativo.
-  - Fallback persistente para Web.
-- Backend local dentro da pasta `backend/`.
+- Integracao HTTP do frontend com a API em `services/apiClient.js`.
+- Persistencia no backend usando PostgreSQL via Docker e Prisma.
+- Backend dentro da pasta `backend/`.
 - Collection e Environment do Postman para testar a API.
 - Validacao da API com `zod`.
 
@@ -104,14 +103,16 @@ npm run web     # inicia o Expo no navegador
 npm run android # inicia no Android
 npm run ios     # inicia no iOS
 npm run api     # inicia o backend local
+npm run docker:db # inicia o PostgreSQL no Docker
+npm run db:push # aplica o schema Prisma no PostgreSQL
 npm run lint    # executa o lint
 ```
 
-## Persistencia do Frontend
+## Persistencia e API
 
-As transacoes e categorias customizadas sao salvas localmente.
+As transacoes e categorias customizadas sao salvas pela API HTTP em `services/apiClient.js`.
 
-No app nativo, a persistencia usa SQLite:
+Arquivos locais antigos mantidos apenas como legado:
 
 ```txt
 database/transactionsDatabase.native.js
@@ -129,7 +130,7 @@ O estado global fica em:
 contexts/GlobalState.jsx
 ```
 
-Esse contexto carrega os dados salvos, expoe as funcoes de adicionar, editar e excluir transacoes, e tambem controla login/logout.
+Esse contexto consome a API, expoe as funcoes de adicionar, editar e excluir transacoes, e tambem controla login/logout.
 
 ## Funcionalidades do Frontend
 
@@ -205,6 +206,9 @@ backend/
 Para rodar:
 
 ```bash
+npm run docker:db
+npm run db:generate
+npm run db:push
 npm run api
 ```
 
@@ -214,13 +218,13 @@ Base URL:
 http://localhost:3000
 ```
 
-O arquivo de dados da API e criado automaticamente quando o backend roda:
+O banco usado pela API roda em Docker:
 
 ```txt
-backend/data.json
+postgresql://gestao:gestao@localhost:5432/gestao_financeira
 ```
 
-Esse arquivo guarda categorias e transacoes criadas pelos endpoints.
+As tabelas sao gerenciadas pelo Prisma em `backend/prisma/schema.prisma`.
 
 ## Endpoints da API
 
@@ -283,6 +287,7 @@ Exemplo de criacao de categoria:
 ```http
 GET /transactions
 POST /transactions
+PUT /transactions/:id
 DELETE /transactions/:id
 ```
 
@@ -346,6 +351,7 @@ Arquivos:
 
 ```txt
 backend/postman/Gestao Financeira API.postman_collection.json
+backend/postman/collection.json
 backend/postman/Gestao Financeira API.postman_environment.json
 ```
 
@@ -377,11 +383,13 @@ Fluxo recomendado de testes:
 ## Observacoes Importantes
 
 - O frontend e o backend sao separados por pasta, mas ficam no mesmo projeto.
-- O app Expo nao depende da API do Postman para funcionar; ele usa persistencia local.
-- A API em `backend/` existe para os testes externos via Postman.
+- O app Expo depende da API para listar, criar, editar e excluir dados financeiros.
+- A persistencia oficial fica no PostgreSQL acessado pela API.
 - Para testar app e API ao mesmo tempo, deixe dois terminais abertos:
 
 ```bash
+npm run docker:db
+npm run db:push
 npm start
 npm run api
 ```

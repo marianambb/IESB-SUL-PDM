@@ -1,58 +1,22 @@
 const http = require("node:http");
-const { randomUUID } = require("node:crypto");
 const { z } = require("zod");
-const { readDatabase, writeDatabase } = require("./database");
+const {
+  categoryAlreadyExists,
+  categoryHasTransactions,
+  createCategory: insertCategory,
+  createTransaction: insertTransaction,
+  deleteCategory: removeCategory,
+  deleteTransaction: removeTransaction,
+  getCategoryById,
+  getTransactionById,
+  listCategories: findCategories,
+  listTransactions: findTransactions,
+  updateCategory: saveCategory,
+  updateTransaction: saveTransaction,
+} = require("./database");
 
 const PORT = Number(process.env.PORT) || 3000;
 const API_NAME = "gestao-financeira-api";
-
-const seedCategories = [
-  {
-    id: "cat-income",
-    name: "income",
-    displayName: "Renda",
-    icon: "work",
-    background: "#DE9AC3",
-    isIncome: true,
-    isDefault: true,
-  },
-  {
-    id: "cat-food",
-    name: "food",
-    displayName: "Alimentação",
-    icon: "fastfood",
-    background: "#DEA17B",
-    isIncome: false,
-    isDefault: true,
-  },
-  {
-    id: "cat-house",
-    name: "house",
-    displayName: "Casa",
-    icon: "home",
-    background: "#E6E088",
-    isIncome: false,
-    isDefault: true,
-  },
-  {
-    id: "cat-education",
-    name: "education",
-    displayName: "Educação",
-    icon: "book",
-    background: "#AB8FBE",
-    isIncome: false,
-    isDefault: true,
-  },
-  {
-    id: "cat-travel",
-    name: "travel",
-    displayName: "Viagens",
-    icon: "airplanemode-active",
-    background: "#82C9DE",
-    isIncome: false,
-    isDefault: true,
-  },
-];
 
 const createCategorySchema = z.object({
   name: z.string().trim().min(2),
@@ -83,8 +47,18 @@ const createTransactionSchema = z.object({
   categoryId: z.string().trim().min(1),
 });
 
+const updateTransactionSchema = createTransactionSchema.partial().refine(
+  (data) => Object.keys(data).length > 0,
+  {
+    message: "Informe ao menos um campo para atualizar.",
+  }
+);
+
 function sendJson(response, statusCode, data) {
   response.writeHead(statusCode, {
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
+    "Access-Control-Allow-Origin": "*",
     "Content-Type": "application/json; charset=utf-8",
   });
 
@@ -106,6 +80,10 @@ function sendValidationError(response, validation) {
   });
 }
 
+function sendNotFound(response, message) {
+  sendJson(response, 404, { error: message });
+}
+
 function readBody(request) {
   return new Promise((resolve, reject) => {
     let body = "";
@@ -123,7 +101,7 @@ function readBody(request) {
       try {
         resolve(JSON.parse(body));
       } catch {
-        reject(new Error("JSON inválido."));
+        reject(new Error("JSON invalido."));
       }
     });
   });
@@ -137,59 +115,11 @@ function getRoute(request) {
   };
 }
 
-function ensureSeed(database) {
-  const categories = Array.isArray(database.categories)
-    ? database.categories
-    : [];
-  const transactions = Array.isArray(database.transactions)
-    ? database.transactions
-    : [];
-
-  const customCategories = categories.filter(
-    (category) =>
-      !seedCategories.some((seedCategory) => seedCategory.id === category.id)
-  );
-
-  return {
-    categories: [...seedCategories, ...customCategories],
-    transactions,
-  };
-}
-
-function getDatabase() {
-  const database = ensureSeed(readDatabase());
-  writeDatabase(database);
-
-  return database;
-}
-
-function categoryAlreadyExists(database, categoryData, currentCategoryId = null) {
-  return database.categories.some(
-    (category) =>
-      category.id !== currentCategoryId &&
-      (category.name.toLowerCase() === categoryData.name?.toLowerCase() ||
-        category.displayName.toLowerCase() ===
-          categoryData.displayName?.toLowerCase())
-  );
-}
-
-function getCategoryById(database, categoryId) {
-  return database.categories.find((category) => category.id === categoryId);
-}
-
-function expandTransaction(database, transaction) {
-  return {
-    ...transaction,
-    category: getCategoryById(database, transaction.categoryId),
-  };
-}
-
-function listCategories(response) {
-  sendJson(response, 200, getDatabase().categories);
+async function listCategories(response) {
+  sendJson(response, 200, await findCategories());
 }
 
 async function createCategory(request, response) {
-  const database = getDatabase();
   const body = await readBody(request);
   const validation = createCategorySchema.safeParse(body);
 
@@ -198,30 +128,21 @@ async function createCategory(request, response) {
     return;
   }
 
-  if (categoryAlreadyExists(database, validation.data)) {
-    sendJson(response, 400, { error: "Categoria já cadastrada" });
+  if (await categoryAlreadyExists(validation.data)) {
+    sendJson(response, 400, { error: "Categoria ja cadastrada" });
     return;
   }
 
-  const category = {
-    id: randomUUID(),
-    ...validation.data,
-    isDefault: false,
-  };
+  const category = await insertCategory(validation.data);
 
-  database.categories.push(category);
-  writeDatabase(database);
   sendJson(response, 201, category);
 }
 
 async function updateCategory(request, response, id) {
-  const database = getDatabase();
-  const categoryIndex = database.categories.findIndex(
-    (category) => category.id === id
-  );
+  const category = await getCategoryById(id);
 
-  if (categoryIndex === -1) {
-    sendJson(response, 404, { error: "Categoria não encontrada" });
+  if (!category) {
+    sendNotFound(response, "Categoria não encontrada");
     return;
   }
 
@@ -233,33 +154,21 @@ async function updateCategory(request, response, id) {
     return;
   }
 
-  const updatedCategory = {
-    ...database.categories[categoryIndex],
-    ...validation.data,
-  };
-
-  if (categoryAlreadyExists(database, updatedCategory, id)) {
-    sendJson(response, 400, { error: "Categoria já cadastrada" });
+  if (await categoryAlreadyExists(validation.data, id)) {
+    sendJson(response, 400, { error: "Categoria ja cadastrada" });
     return;
   }
 
-  database.categories[categoryIndex] = updatedCategory;
-  writeDatabase(database);
-  sendJson(response, 200, updatedCategory);
+  sendJson(response, 200, await saveCategory(id, validation.data));
 }
 
-function deleteCategory(response, id) {
-  const database = getDatabase();
-  const categoryIndex = database.categories.findIndex(
-    (category) => category.id === id
-  );
+async function deleteCategory(response, id) {
+  const category = await getCategoryById(id);
 
-  if (categoryIndex === -1) {
-    sendJson(response, 404, { error: "Categoria não encontrada" });
+  if (!category) {
+    sendNotFound(response, "Categoria não encontrada");
     return;
   }
-
-  const category = database.categories[categoryIndex];
 
   if (category.isDefault) {
     sendJson(response, 400, {
@@ -268,33 +177,49 @@ function deleteCategory(response, id) {
     return;
   }
 
-  const categoryInUse = database.transactions.some(
-    (transaction) => transaction.categoryId === id
-  );
-
-  if (categoryInUse) {
+  if (await categoryHasTransactions(id)) {
     sendJson(response, 400, {
       error: "Categoria possui transações vinculadas",
     });
     return;
   }
 
-  database.categories.splice(categoryIndex, 1);
-  writeDatabase(database);
+  await removeCategory(id);
   sendJson(response, 204, null);
 }
 
-function listTransactions(response) {
-  const database = getDatabase();
-  const transactions = database.transactions.map((transaction) =>
-    expandTransaction(database, transaction)
-  );
+async function listTransactions(response) {
+  sendJson(response, 200, await findTransactions());
+}
 
-  sendJson(response, 200, transactions);
+function mapTransactionData(data) {
+  return {
+    ...data,
+    date: data.date ? new Date(data.date) : undefined,
+  };
+}
+
+async function validateTransactionCategory(response, categoryId) {
+  const category = await getCategoryById(categoryId);
+
+  if (category) {
+    return true;
+  }
+
+  sendJson(response, 400, {
+    error: "Dados inválidos",
+    details: [
+      {
+        field: "categoryId",
+        message: "Categoria não encontrada.",
+      },
+    ],
+  });
+
+  return false;
 }
 
 async function createTransaction(request, response) {
-  const database = getDatabase();
   const body = await readBody(request);
   const validation = createTransactionSchema.safeParse(body);
 
@@ -303,47 +228,50 @@ async function createTransaction(request, response) {
     return;
   }
 
-  const category = getCategoryById(database, validation.data.categoryId);
-
-  if (!category) {
-    sendJson(response, 400, {
-      error: "Dados inválidos",
-      details: [
-        {
-          field: "categoryId",
-          message: "Categoria não encontrada.",
-        },
-      ],
-    });
+  if (!(await validateTransactionCategory(response, validation.data.categoryId))) {
     return;
   }
 
-  const transaction = {
-    id: randomUUID(),
-    description: validation.data.description,
-    value: validation.data.value,
-    date: new Date(validation.data.date).toISOString(),
-    categoryId: validation.data.categoryId,
-  };
+  const transaction = await insertTransaction(mapTransactionData(validation.data));
 
-  database.transactions.push(transaction);
-  writeDatabase(database);
-  sendJson(response, 201, expandTransaction(database, transaction));
+  sendJson(response, 201, transaction);
 }
 
-function deleteTransaction(response, id) {
-  const database = getDatabase();
-  const transactionIndex = database.transactions.findIndex(
-    (transaction) => transaction.id === id
-  );
+async function updateTransaction(request, response, id) {
+  const transaction = await getTransactionById(id);
 
-  if (transactionIndex === -1) {
-    sendJson(response, 404, { error: "Transação não encontrada" });
+  if (!transaction) {
+    sendNotFound(response, "Transação não encontrada");
     return;
   }
 
-  database.transactions.splice(transactionIndex, 1);
-  writeDatabase(database);
+  const body = await readBody(request);
+  const validation = updateTransactionSchema.safeParse(body);
+
+  if (!validation.success) {
+    sendValidationError(response, validation);
+    return;
+  }
+
+  if (
+    validation.data.categoryId &&
+    !(await validateTransactionCategory(response, validation.data.categoryId))
+  ) {
+    return;
+  }
+
+  sendJson(response, 200, await saveTransaction(id, mapTransactionData(validation.data)));
+}
+
+async function deleteTransaction(response, id) {
+  const transaction = await getTransactionById(id);
+
+  if (!transaction) {
+    sendNotFound(response, "Transação não encontrada");
+    return;
+  }
+
+  await removeTransaction(id);
   sendJson(response, 204, null);
 }
 
@@ -351,13 +279,18 @@ async function handleRequest(request, response) {
   try {
     const { pathname } = getRoute(request);
 
+    if (request.method === "OPTIONS") {
+      sendJson(response, 204, null);
+      return;
+    }
+
     if (request.method === "GET" && pathname === "/") {
       sendJson(response, 200, { ok: true, name: API_NAME });
       return;
     }
 
     if (request.method === "GET" && pathname === "/categories") {
-      listCategories(response);
+      await listCategories(response);
       return;
     }
 
@@ -374,12 +307,12 @@ async function handleRequest(request, response) {
     }
 
     if (categoryRoute && request.method === "DELETE") {
-      deleteCategory(response, categoryRoute[1]);
+      await deleteCategory(response, categoryRoute[1]);
       return;
     }
 
     if (request.method === "GET" && pathname === "/transactions") {
-      listTransactions(response);
+      await listTransactions(response);
       return;
     }
 
@@ -390,12 +323,17 @@ async function handleRequest(request, response) {
 
     const transactionRoute = pathname.match(/^\/transactions\/(.+)$/);
 
-    if (transactionRoute && request.method === "DELETE") {
-      deleteTransaction(response, transactionRoute[1]);
+    if (transactionRoute && request.method === "PUT") {
+      await updateTransaction(request, response, transactionRoute[1]);
       return;
     }
 
-    sendJson(response, 404, { error: "Rota não encontrada" });
+    if (transactionRoute && request.method === "DELETE") {
+      await deleteTransaction(response, transactionRoute[1]);
+      return;
+    }
+
+    sendNotFound(response, "Rota não encontrada");
   } catch (error) {
     sendJson(response, 500, { error: error.message });
   }

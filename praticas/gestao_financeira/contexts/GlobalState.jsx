@@ -1,73 +1,86 @@
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { createContext, useEffect, useState } from "react"
-import {
-  deleteTransactionFromDatabase,
-  getCategoriesFromDatabase,
-  getTransactionsFromDatabase,
-  initTransactionsDatabase,
-  insertCategoryOnDatabase,
-  insertTransactionOnDatabase,
-  updateTransactionOnDatabase,
-} from "../database/transactionsDatabase"
 import { getCategoryConfig } from "../constants/categories"
+import { apiClient } from "../services/apiClient"
 
 export const MoneyContext = createContext()
 export const AuthContext = createContext()
 
+function mapApiTransaction(transaction) {
+  return {
+    ...transaction,
+    category: transaction.category?.name ?? transaction.categoryId,
+  }
+}
+
+function mapApiTransactions(transactions) {
+  return transactions.map(mapApiTransaction)
+}
+
+function getCustomCategoryNames(categories) {
+  return categories
+    .filter((category) => !category.isDefault)
+    .map((category) => category.name)
+}
+
 export default function GlobalState({ children }) {
   const [transactions, setTransactions] = useState([])
+  const [categories, setCategories] = useState([])
   const [customCategories, setCustomCategories] = useState([])
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [isAuthLoading, setIsAuthLoading] = useState(true)
   const [userName, setUserName] = useState("")
 
   useEffect(() => {
-    const loadTransactions = async () => {
+    const loadApiData = async () => {
       try {
-        await initTransactionsDatabase()
-        let databaseTransactions = await getTransactionsFromDatabase()
-
-        const storedTransactions = await AsyncStorage.getItem("transactions")
-
-        if (databaseTransactions.length === 0 && storedTransactions) {
-          const parsedTransactions = JSON.parse(storedTransactions)
-
-          for (let i = 0; i < parsedTransactions.length; i++) {
-            await insertTransactionOnDatabase(parsedTransactions[i])
-          }
-
-          await AsyncStorage.removeItem("transactions")
-          databaseTransactions = await getTransactionsFromDatabase()
-        }
-
-        let databaseCategories = await getCategoriesFromDatabase()
-        const storedCategories = await AsyncStorage.getItem("customCategories")
-
-        if (databaseCategories.length === 0 && storedCategories) {
-          const parsedCategories = JSON.parse(storedCategories)
-
-          for (let i = 0; i < parsedCategories.length; i++) {
-            const category = getCategoryConfig(parsedCategories[i])
-
-            await insertCategoryOnDatabase({
-              name: category.name,
-              displayName: category.displayName,
-            })
-          }
-
-          await AsyncStorage.removeItem("customCategories")
-          databaseCategories = await getCategoriesFromDatabase()
-        }
-
-        setTransactions(databaseTransactions)
-        setCustomCategories(databaseCategories.map((category) => category.name))
+        await refreshApiData()
       } catch (e) {
         console.log(e)
       }
     }
 
-    loadTransactions()
+    loadApiData()
   }, [])
+
+  const refreshApiData = async () => {
+    const [apiCategories, apiTransactions] = await Promise.all([
+      apiClient.listCategories(),
+      apiClient.listTransactions(),
+    ])
+
+    setCategories(apiCategories)
+    setCustomCategories(getCustomCategoryNames(apiCategories))
+    setTransactions(mapApiTransactions(apiTransactions))
+
+    return { apiCategories, apiTransactions }
+  }
+
+  const getCategoryIdByName = (categoryName, categoryList = categories) => {
+    return categoryList.find((category) => category.name === categoryName)?.id
+  }
+
+  const createTransactionPayload = async (transaction) => {
+    let categoryId = getCategoryIdByName(transaction.category)
+
+    if (!categoryId) {
+      const apiCategories = await apiClient.listCategories()
+      setCategories(apiCategories)
+      setCustomCategories(getCustomCategoryNames(apiCategories))
+      categoryId = getCategoryIdByName(transaction.category, apiCategories)
+    }
+
+    if (!categoryId) {
+      throw new Error("Categoria não encontrada na API.")
+    }
+
+    return {
+      description: transaction.description,
+      value: transaction.value,
+      date: new Date(transaction.date).toISOString(),
+      categoryId,
+    }
+  }
 
   useEffect(() => {
     const getAuthStorage = async () => {
@@ -110,24 +123,34 @@ export default function GlobalState({ children }) {
   }
 
   const addTransaction = async (transaction) => {
-    await insertTransactionOnDatabase(transaction)
-    setTransactions(await getTransactionsFromDatabase())
+    await apiClient.createTransaction(await createTransactionPayload(transaction))
+    await refreshApiData()
   }
 
   const updateTransaction = async (transaction) => {
-    await updateTransactionOnDatabase(transaction)
-    setTransactions(await getTransactionsFromDatabase())
+    await apiClient.updateTransaction(
+      transaction.id,
+      await createTransactionPayload(transaction)
+    )
+    await refreshApiData()
   }
 
   const deleteTransaction = async (id) => {
-    await deleteTransactionFromDatabase(id)
-    setTransactions(await getTransactionsFromDatabase())
+    await apiClient.deleteTransaction(id)
+    await refreshApiData()
   }
 
   const addCategory = async (category) => {
-    await insertCategoryOnDatabase(category)
-    const databaseCategories = await getCategoriesFromDatabase()
-    setCustomCategories(databaseCategories.map((item) => item.name))
+    const categoryConfig = getCategoryConfig(category.name)
+
+    await apiClient.createCategory({
+      name: categoryConfig.name,
+      displayName: category.displayName,
+      icon: categoryConfig.icon,
+      background: categoryConfig.background,
+      isIncome: false,
+    })
+    await refreshApiData()
   }
 
   return (

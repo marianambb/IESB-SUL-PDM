@@ -1,5 +1,5 @@
 import { AuthContext, MoneyContext } from "@/contexts/GlobalState";
-import { useContext, useRef, useState } from "react";
+import { useContext, useMemo, useRef, useState } from "react";
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -14,10 +14,16 @@ import CategoryPicker from "../../components/CategoryPicker";
 import CurrencyInput from "../../components/CurrencyInput";
 import DatePicker from "../../components/DatePicker";
 import DescriptionInput from "../../components/DescriptionInput";
+import MonthYearFilter from "../../components/MonthYearFilter";
 import TransactionItem from "../../components/TransactionItem";
 import { normalizeCategory } from "../../constants/categories";
 import { colors } from "../../constants/colors";
 import { globalStyles } from "../../styles/globalStyles";
+import {
+  createCurrentMonthYear,
+  filterTransactionsByMonthYear,
+  getAvailableYears,
+} from "../../utils/monthYearFilter";
 
 function normalizeTransaction(transaction) {
   return {
@@ -30,25 +36,32 @@ function normalizeTransaction(transaction) {
 export default function Transactions() {
   const [transactions, transactionDatabase] = useContext(MoneyContext);
   const { userName } = useContext(AuthContext);
-  const [selectedIndex, setSelectedIndex] = useState(null);
+  const [selectedTransaction, setSelectedTransaction] = useState(null);
   const [editForm, setEditForm] = useState(null);
+  const [selectedDate, setSelectedDate] = useState(createCurrentMonthYear);
   const valueInputRef = useRef();
 
-  const selectedTransaction =
-    selectedIndex !== null ? transactions[selectedIndex] : null;
+  const availableYears = useMemo(
+    () => getAvailableYears(transactions),
+    [transactions]
+  );
+  const filteredTransactions = useMemo(
+    () => filterTransactionsByMonthYear(transactions, selectedDate),
+    [transactions, selectedDate]
+  );
 
   const closeModal = () => {
-    setSelectedIndex(null);
+    setSelectedTransaction(null);
     setEditForm(null);
   };
 
-  const openModal = (item, index) => {
-    setSelectedIndex(index);
+  const openModal = (item) => {
+    setSelectedTransaction(item);
     setEditForm(normalizeTransaction(item));
   };
 
   const saveTransaction = async () => {
-    if (selectedIndex === null || !editForm) {
+    if (!selectedTransaction || !editForm) {
       return;
     }
 
@@ -57,7 +70,7 @@ export default function Transactions() {
   };
 
   const deleteTransaction = async () => {
-    if (selectedIndex === null) {
+    if (!selectedTransaction) {
       return;
     }
 
@@ -68,15 +81,21 @@ export default function Transactions() {
   return (
     <View style={globalStyles.screenContainer}>
       <FlatList
-        data={transactions}
+        data={filteredTransactions}
         ListHeaderComponent={
-          <Text style={styles.welcomeText}>Seja bem-vindo(a), {userName}!</Text>
+          <>
+            <Text style={styles.welcomeText}>
+              Seja bem-vindo(a), {userName}!
+            </Text>
+            <MonthYearFilter
+              selectedDate={selectedDate}
+              setSelectedDate={setSelectedDate}
+              years={availableYears}
+            />
+          </>
         }
-        renderItem={({ item, index }) => (
-          <TransactionItem
-            {...item}
-            onLongPress={() => openModal(item, index)}
-          />
+        renderItem={({ item }) => (
+          <TransactionItem {...item} onLongPress={() => openModal(item)} />
         )}
         ListEmptyComponent={
           <Text style={globalStyles.secondaryText}>

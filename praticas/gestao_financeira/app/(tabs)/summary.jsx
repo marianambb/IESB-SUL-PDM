@@ -1,6 +1,7 @@
-import { useContext, useMemo } from "react";
+import { useContext, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
+import MonthYearFilter from "../../components/MonthYearFilter";
 import SummaryItem from "../../components/SummaryItem";
 import {
   categories,
@@ -10,6 +11,11 @@ import {
 import { colors } from "../../constants/colors";
 import { MoneyContext } from "../../contexts/GlobalState";
 import { globalStyles } from "../../styles/globalStyles";
+import {
+  createCurrentMonthYear,
+  filterTransactionsByMonthYear,
+  getAvailableYears,
+} from "../../utils/monthYearFilter";
 
 const FIXED_CATEGORY_KEYS = [
   categories.income.name,
@@ -92,6 +98,15 @@ function PieChart({ data }) {
 
 export default function Summary() {
   const [transactions] = useContext(MoneyContext);
+  const [selectedDate, setSelectedDate] = useState(createCurrentMonthYear);
+  const availableYears = useMemo(
+    () => getAvailableYears(transactions),
+    [transactions]
+  );
+  const filteredTransactions = useMemo(
+    () => filterTransactionsByMonthYear(transactions, selectedDate),
+    [transactions, selectedDate]
+  );
 
   /**
    * Calcula totais por categoria e saldo geral em uma única passada sobre transactions.
@@ -109,8 +124,8 @@ export default function Summary() {
       travel: 0,
     };
 
-    for (let i = 0; i < transactions.length; i++) {
-      const item = transactions[i];
+    for (let i = 0; i < filteredTransactions.length; i++) {
+      const item = filteredTransactions[i];
       const category = normalizeCategory(item.category);
 
       if (!category) {
@@ -133,7 +148,7 @@ export default function Summary() {
   };
 
   /* useMemo: recalcula só quando [transactions] mudar. */
-  const totals = useMemo(getTotals, [transactions]);
+  const totals = useMemo(getTotals, [filteredTransactions]);
   const summaryCategoryKeys = useMemo(() => {
     const customCategoryKeys = Object.keys(totals).filter(
       (category) => category !== "sum" && !FIXED_CATEGORY_KEYS.includes(category)
@@ -164,6 +179,12 @@ export default function Summary() {
   return (
     <View style={globalStyles.screenContainer}>
       <View style={globalStyles.content}>
+        <MonthYearFilter
+          selectedDate={selectedDate}
+          setSelectedDate={setSelectedDate}
+          years={availableYears}
+        />
+
         {summaryCategoryKeys.map((category) => (
           <SummaryItem
             key={category}
