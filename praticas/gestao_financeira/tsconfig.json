@@ -1,0 +1,33 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "allowJs": true,
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": [
+        "./*"
+      ]
+    }
+  },
+  "include": [
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "app/**/*.js",
+    "app/**/*.jsx",
+    "components/**/*.js",
+    "components/**/*.jsx",
+    "constants/**/*.js",
+    "constants/**/*.ts",
+    "contexts/**/*.js",
+    "contexts/**/*.jsx",
+    "database/**/*.js",
+    "hooks/**/*.ts",
+    "services/**/*.js",
+    "styles/**/*.js",
+    "utils/**/*.js",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ],
+  "exclude": ["node_modules", "backend", "**/__tests__/**"]
+}

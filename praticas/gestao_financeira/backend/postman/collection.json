@@ -1,0 +1,173 @@
+{
+  "info": {
+    "name": "Gestão Financeira API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "incomeCategoryId",
+      "value": "cat-income"
+    },
+    {
+      "key": "categoryId",
+      "value": ""
+    },
+    {
+      "key": "transactionId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "2. Health-check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/"
+      }
+    },
+    {
+      "name": "3. Listar categorias",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const categories = pm.response.json();",
+              "const income = categories.find((category) => category.name === 'income');",
+              "if (income) pm.collectionVariables.set('incomeCategoryId', income.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/categories"
+      }
+    },
+    {
+      "name": "4. Criar uma nova categoria",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const category = pm.response.json();",
+              "if (category.id) pm.collectionVariables.set('categoryId', category.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"health\",\n  \"displayName\": \"Saúde\",\n  \"icon\": \"favorite\",\n  \"background\": \"#FFB6B6\",\n  \"isIncome\": false\n}"
+        },
+        "url": "{{baseUrl}}/categories"
+      }
+    },
+    {
+      "name": "5. Atualizar categoria",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"displayName\": \"Saúde e Bem-estar\"\n}"
+        },
+        "url": "{{baseUrl}}/categories/{{categoryId}}"
+      }
+    },
+    {
+      "name": "6. Excluir categoria",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/categories/{{categoryId}}"
+      }
+    },
+    {
+      "name": "6.1. Tentar excluir categoria padrão",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/categories/{{incomeCategoryId}}"
+      }
+    },
+    {
+      "name": "7. Criar transação",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const transaction = pm.response.json();",
+              "if (transaction.id) pm.collectionVariables.set('transactionId', transaction.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"description\": \"Salário de outubro\",\n  \"value\": 3500.50,\n  \"date\": \"2026-04-29\",\n  \"categoryId\": \"{{incomeCategoryId}}\"\n}"
+        },
+        "url": "{{baseUrl}}/transactions"
+      }
+    },
+    {
+      "name": "8. Listar transações",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/transactions"
+      }
+    },
+    {
+      "name": "9. Excluir transação",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/transactions/{{transactionId}}"
+      }
+    },
+    {
+      "name": "10. Validar erros",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"description\": \"\"\n}"
+        },
+        "url": "{{baseUrl}}/transactions"
+      }
+    }
+  ]
+}
